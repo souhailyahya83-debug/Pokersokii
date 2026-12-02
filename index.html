@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#290612">
+<title>Poker</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--wine:#290612;--wine2:#3d0b1c;--felt:#0e4d3b;--felt2:#093528;--gold:#e8c36a;--ivory:#f6efe0;--red:#c1272d}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--wine);color:var(--ivory);font-family:Georgia,'Times New Roman',serif;overflow:hidden}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#lobby{height:100%;padding:20px;display:flex;flex-direction:column;gap:14px;max-width:520px;margin:auto}
+h1{font-size:34px;color:var(--gold);letter-spacing:.5px}
+.bank{display:flex;align-items:center;gap:8px;font-size:18px}
+.row{display:flex;justify-content:space-between;align-items:center;background:var(--wine2);border:1px solid #6b2a40;border-radius:14px;padding:16px}
+.row b{font-size:20px}.row small{opacity:.7;display:block;margin-top:2px}
+.btn{background:var(--gold);color:#2a1604;padding:10px 20px;border-radius:999px;font-weight:700}
+#game{display:none;height:100%;position:relative}
+#felt{position:absolute;inset:7% 5% 24% 5%;border-radius:50%/42%;background:radial-gradient(ellipse at 50% 40%,var(--felt) 0,var(--felt2) 80%);border:10px solid #5a2a14;box-shadow:0 0 0 3px var(--gold) inset,0 20px 50px #000a}
+#center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center}
+#board{display:flex;gap:5px;justify-content:center;min-height:62px}
+.cd{width:42px;height:59px;filter:drop-shadow(0 2px 3px #0008)}
+#pot{margin-top:8px;font-size:15px;display:inline-flex;gap:6px;align-items:center}
+#msg{margin-top:6px;color:var(--gold);min-height:20px;font-size:14px}
+.seat{position:absolute;transform:translate(-50%,-50%);width:92px;text-align:center}
+.seat .cards{display:flex;justify-content:center;gap:2px;height:46px}
+.seat .cd{width:32px;height:45px}
+.pl{background:#1a0510e6;border:2px solid #6b2a40;border-radius:12px;padding:4px 6px;margin-top:-6px;position:relative}
+.seat.turn .pl{border-color:var(--gold);box-shadow:0 0 14px var(--gold)}
+.seat.fold{opacity:.45}.seat.win .pl{background:var(--gold);color:#2a1604}
+.av{width:30px;height:30px;border-radius:50%;background:var(--red);display:grid;place-items:center;position:absolute;left:50%;top:-18px;transform:translateX(-50%);font-weight:700;border:2px solid var(--gold)}
+.nm{font-size:12px;margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st{font-size:13px;color:var(--gold)}.seat.win .st{color:#2a1604}
+.bt{position:absolute;display:flex;gap:3px;align-items:center;font-size:12px;transform:translate(-50%,-50%)}
+.dl{position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;color:#000;font:700 12px/20px sans-serif;text-align:center;transform:translate(-50%,-50%)}
+#ctl{position:absolute;left:0;right:0;bottom:0;padding:10px 14px 14px;background:linear-gradient(transparent,#0009 30%);display:flex;flex-direction:column;gap:8px}
+#ctl .r{display:flex;gap:8px}#ctl button{flex:1;padding:14px 4px;border-radius:12px;font-weight:700;font-size:16px}
+#ctl button:disabled{opacity:.3}
+.f{background:#5a1a2a}.c{background:#2f7d5b}.rz{background:var(--gold);color:#2a1604}
+#sl{display:flex;gap:10px;align-items:center}#sl input{flex:1;accent-color:var(--gold)}
+#top{position:absolute;top:6px;left:10px;right:10px;display:flex;justify-content:space-between;font-size:14px;z-index:2}
+#top button{background:#0006;padding:6px 12px;border-radius:999px}
+#timer{position:absolute;left:50%;bottom:-10px;height:3px;background:var(--gold);transform:translateX(-50%)}
+#err{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--red);padding:8px 16px;border-radius:999px;display:none;z-index:9}
+@media(prefers-reduced-motion:no-preference){.seat .pl{transition:box-shadow .2s,border-color .2s}}
+</style>
+</head>
+<body>
+<div id="err"></div>
+<section id="lobby">
+  <h1>♠ Poker</h1>
+  <div class="bank"><svg width="26" height="26" viewBox="0 0 26 26"><use href="#chip"/></svg><span id="bank">–</span><small style="opacity:.6">رقائق للعب فقط</small></div>
+  <div id="tables" style="display:flex;flex-direction:column;gap:10px"></div>
+</section>
+<section id="game">
+  <div id="top"><button id="leave">خروج</button><span id="tname"></span></div>
+  <div id="felt"><div id="center"><div id="board"></div><div id="pot"></div><div id="msg"></div></div></div>
+  <div id="seats"></div>
+  <div id="ctl"><div id="sl"><input id="rng" type="range"><b id="rv" style="min-width:60px;text-align:right"></b></div>
+    <div class="r"><button class="f" id="bf">انسحاب</button><button class="c" id="bc">تمرير</button><button class="rz" id="br">رفع</button></div></div>
+</div>
+</section>
+<svg width="0" height="0" style="position:absolute"><defs>
+<g id="chip"><circle cx="13" cy="13" r="12" fill="#c1272d" stroke="#e8c36a" stroke-width="1.5"/><circle cx="13" cy="13" r="7.5" fill="none" stroke="#f6efe0" stroke-width="2" stroke-dasharray="3.2 2.6"/></g></defs></svg>
+<script>
+const tg=window.Telegram&&Telegram.WebApp; if(tg&&tg.initData){tg.ready();tg.expand();tg.setHeaderColor&&tg.setHeaderColor('#290612');}
+const $=s=>document.querySelector(s), R='23456789TJQKA', S='♠♥♦♣';
+const chip=(n=20)=>`<svg width="${n}" height="${n}" viewBox="0 0 26 26"><use href="#chip"/></svg>`;
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':n;
+function card(c){
+  if(c<0)return `<svg class="cd" viewBox="0 0 60 84"><rect width="60" height="84" rx="7" fill="#7a1230" stroke="#e8c36a"/><rect x="6" y="6" width="48" height="72" rx="4" fill="none" stroke="#e8c36a" stroke-dasharray="3 3"/><text x="30" y="52" text-anchor="middle" font-size="28" fill="#e8c36a">♠</text></svg>`;
+  const s=c/13|0,r=R[c%13],col=s==1||s==2?'#c1272d':'#14110f';
+  return `<svg class="cd" viewBox="0 0 60 84"><rect width="60" height="84" rx="7" fill="#fbf7ee" stroke="#c9bfa8"/><text x="7" y="23" font-size="21" font-weight="700" font-family="Georgia" fill="${col}">${r=='T'?'10':r}</text><text x="30" y="66" text-anchor="middle" font-size="38" fill="${col}">${S[s]}</text></svg>`;
+}
+let ws,st=null,guest=localStorage.g||(localStorage.g=Math.random().toString(36).slice(2,12)),name=localStorage.n;
+function conn(){
+  ws=new WebSocket((location.protocol=='https:'?'wss':'ws')+'://'+location.host);
+  ws.onopen=()=>{ if(!tg||!tg.initData){ if(!name){name=(prompt('اسمك؟')||'Guest').slice(0,16);localStorage.n=name;} }
+    ws.send(JSON.stringify({t:'auth',initData:tg&&tg.initData,guest,name})); };
+  ws.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.t=='lobby'){st=null;$('#game').style.display='none';$('#lobby').style.display='flex';$('#bank').textContent=m.bank.toLocaleString();
+      $('#tables').innerHTML=m.tables.map(t=>`<div class="row"><div><b>${t.name}</b><small>البلايند ${t.bb/2}/${t.bb} · ${t.players}/${t.max} لاعبين</small></div><button class="btn" onclick="join(${t.id})">اجلس</button></div>`).join('');}
+    else if(m.t=='state'){st=m;draw();}
+    else if(m.t=='error')toast(m.msg);};
+  ws.onclose=()=>setTimeout(conn,2000);
+}
+const send=o=>ws.readyState==1&&ws.send(JSON.stringify(o));
+const join=i=>send({t:'join',table:i});
+function toast(t){const e=$('#err');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2500);}
+const POS=[[50,92],[10,66],[10,26],[50,4],[90,26],[90,66]];
+function draw(){
+  $('#lobby').style.display='none';$('#game').style.display='block';
+  const s=st,n=6,me=s.me;$('#tname').textContent=s.name;
+  $('#board').innerHTML=s.board.map(card).join('');
+  $('#pot').innerHTML=s.pot?chip(18)+'<b>'+s.pot.toLocaleString()+'</b>':'';
+  $('#msg').textContent=s.stage=='wait'?'بانتظار لاعب آخر…':s.result?s.result.map(r=>`${r.name} +${r.amount.toLocaleString()}${r.hand?' · '+r.hand:''}`).join(' | '):'';
+  const base=me>=0?me:0; let h='';
+  s.seats.forEach((p,i)=>{
+    const [x,y]=POS[(i-base+n)%n]; if(!p)return;
+    const win=s.result&&s.result.some(r=>r.seat==i);
+    h+=`<div class="seat ${s.turn==i?'turn':''} ${p.folded?'fold':''} ${win?'win':''}" style="left:${x}%;top:${y*0.9+3}%"><div class="cards">${p.cards?p.cards.map(card).join(''):''}</div><div class="pl"><div class="av">${[...p.name][0]||'?'}</div><div class="nm">${p.name}${i==me?' (أنت)':''}</div><div class="st">${p.allin?'ALL-IN':fmt(p.stack)}</div></div></div>`;
+    if(p.bet){const bx=50+(x-50)*.55,by=48+(y*0.9+3-48)*.55;h+=`<div class="bt" style="left:${bx}%;top:${by}%">${chip(16)}${fmt(p.bet)}</div>`;}
+    if(s.dealer==i){const bx=50+(x-50)*.78,by=48+(y*0.9+3-48)*.78;h+=`<div class="dl" style="left:${bx+4}%;top:${by}%">D</div>`;}
+  });
+  $('#seats').innerHTML=h;
+  const p=s.seats[me],mine=p&&s.turn==me,toCall=p?s.cur-p.bet:0;
+  $('#ctl').style.display=me>=0?'flex':'none';
+  ['bf','bc','br'].forEach(k=>$('#'+k).disabled=!mine);
+  $('#bc').textContent=toCall>0?'مجاراة '+Math.min(toCall,p.stack):'تمرير';
+  if(p){const min=Math.min(s.cur+s.minRaise,p.bet+p.stack),max=p.bet+p.stack,r=$('#rng');
+    r.min=min;r.max=max;r.step=s.bb/2;if(!mine||+r.value<min||+r.value>max)r.value=min;$('#rv').textContent=r.value;$('#br').textContent=(s.cur?'رفع إلى ':'رهان ')+'';$('#sl').style.display=mine?'flex':'none';}
+}
+$('#rng').oninput=e=>$('#rv').textContent=e.target.value;
+$('#bf').onclick=()=>send({t:'act',a:'fold'});
+$('#bc').onclick=()=>send({t:'act',a:'call'});
+$('#br').onclick=()=>send({t:'act',a:'raise',amt:+$('#rng').value});
+$('#leave').onclick=()=>send({t:'leave'});
+conn();
+</script>
+</body>
+</html>
